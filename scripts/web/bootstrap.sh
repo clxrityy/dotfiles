@@ -7,8 +7,8 @@
 # checksum, extracts it to ~/.dotfiles, then runs the bundled ./install.sh.
 #
 # Usage:
-#   curl -fsSL https://clxrityy.github.io/dotfiles/install.sh | bash
-#   curl -fsSL https://clxrityy.github.io/dotfiles/macos.sh | bash -s -- --dry-run
+#   curl -fsSL https://dotfiles.clxrity.xyz/install.sh | bash
+#   curl -fsSL https://dotfiles.clxrity.xyz/macos.sh | bash -s -- --dry-run
 #
 # Bootstrap options (everything else is passed through to install.sh):
 #   --os <key>       macos | fedora | rocky | debian (default: auto-detect)
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 # Stamped by scripts/dev/build-pages.sh -- keep these on single lines.
-DEFAULT_BASE_URL="https://clxrityy.github.io/dotfiles"
+DEFAULT_BASE_URL="https://dotfiles.clxrity.xyz"
 DEFAULT_OS=""
 
 SUPPORTED_OS="macos fedora rocky debian"

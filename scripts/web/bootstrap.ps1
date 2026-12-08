@@ -5,11 +5,11 @@
 # No git or Git Bash required.
 #
 # Usage (elevated PowerShell):
-#   irm https://clxrityy.github.io/dotfiles/install.ps1 | iex
-#   & ([scriptblock]::Create((irm https://clxrityy.github.io/dotfiles/install.ps1))) -DryRun
+#   irm https://dotfiles.clxrity.xyz/install.ps1 | iex
+#   & ([scriptblock]::Create((irm https://dotfiles.clxrity.xyz/install.ps1))) -DryRun
 param(
     [string]$Dest = (Join-Path $HOME '.dotfiles'),
-    [string]$BaseUrl = $(if ($env:DOTFILES_BASE_URL) { $env:DOTFILES_BASE_URL } else { 'https://clxrityy.github.io/dotfiles' }),
+    [string]$BaseUrl = $(if ($env:DOTFILES_BASE_URL) { $env:DOTFILES_BASE_URL } else { 'https://dotfiles.clxrity.xyz' }),
     [switch]$NoInstall,
     [switch]$DryRun,
     [switch]$Force,

@@ -1,4 +1,4 @@
-# `~/.dotfiles/`
+# [dotfiles.clxrity.xyz](https://dotfiles.clxrity.xyz)
 
 <img src="https://img.shields.io/github/actions/workflow/status/clxrityy/dotfiles/ci.yml?branch=main&style=plastic&label=CI" alt="CI Status" />
 
@@ -91,24 +91,24 @@ The bootstrap downloads **only** your OS's files, verifies them against `SHA256S
 
 ```bash
 # Auto-detect OS 
-curl -fsSL https://clxrityy.github.io/dotfiles/install.sh | bash
+curl -fsSL https://dotfiles.clxrity.xyz/install.sh | bash
 
 # Pin an OS and pass installer flags
-curl -fsSL https://clxrityy.github.io/dotfiles/macos.sh | bash -s -- --dry-run --verbose
+curl -fsSL https://dotfiles.clxrity.xyz/macos.sh | bash -s -- --dry-run --verbose
 
 # Download/extract only, run the installer later
-curl -fsSL https://clxrityy.github.io/dotfiles/install.sh | bash -s -- --no-install
+curl -fsSL https://dotfiles.clxrity.xyz/install.sh | bash -s -- --no-install
 
 # Read it first
-curl -fsSL https://clxrityy.github.io/dotfiles/install.sh | less
+curl -fsSL https://dotfiles.clxrity.xyz/install.sh | less
 ```
 
 Windows 11 (elevated PowerShell):
 
 ```powershell
-irm https://clxrityy.github.io/dotfiles/install.ps1 | iex
+irm https://dotfiles.clxrity.xyz/install.ps1 | iex
 # with flags:
-& ([scriptblock]::Create((irm https://clxrityy.github.io/dotfiles/install.ps1))) -DryRun
+& ([scriptblock]::Create((irm https://dotfiles.clxrity.xyz/install.ps1))) -DryRun
 ```
 
 > [!NOTE]

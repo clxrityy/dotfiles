@@ -28,7 +28,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT_DIR="$REPO_DIR/dist"
-BASE_URL="https://clxrityy.github.io/dotfiles"
+BASE_URL="https://dotfiles.clxrity.xyz"
 
 UNIX_OSES=(macos fedora rocky debian)
 
@@ -131,7 +131,7 @@ stage_bundle "$WORK/windows" "windows" "${WINDOWS_PATHS[@]}"
 (cd "$WORK/windows" && zip -qrX "$OUT_DIR/windows.zip" dotfiles)
 
 stamp_bootstrap "" "$OUT_DIR/install.sh"
-sed -e "s|'https://clxrityy.github.io/dotfiles'|'$BASE_URL'|" \
+sed -e "s|'https://dotfiles.clxrity.xyz'|'$BASE_URL'|" \
     "$REPO_DIR/scripts/web/bootstrap.ps1" > "$OUT_DIR/install.ps1"
 
 (
