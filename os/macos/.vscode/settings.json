@@ -318,7 +318,6 @@
     "file:///Users/clarity/.vscode/extensions/brandonkirbyson.vscode-animations-2.0.7/dist/updateHandler.js"
   ],
   "js/ts.updateImportsOnFileMove.enabled": "always",
-  "workbench.iconTheme": "material-icon-theme",
   "biome.suggestInstallingGlobally": false,
   "github.copilot.chat.agentDebugLog.fileLogging.enabled": true,
   "github.copilot.chat.conversationTranscriptLookup.enabled": true,
@@ -379,7 +378,6 @@
   "chat.editing.confirmEditRequestRemoval": false,
   "chat.viewSessions.orientation": "stacked",
   "security.workspace.trust.untrustedFiles": "open",
-  "workbench.preferredDarkColorTheme": "Bearded Theme Anthracite",
   "docsYaml.telemetry.enableTelemetry": false,
   "java.import.gradle.java.home": "/Users/clarity/.sdkman/candidates/java/8.0.492-zulu",
   "hoconPro.format.spaceAroundOperators": false,
@@ -396,4 +394,6 @@
   "claudeCode.preferredLocation": "panel",
   "explorer.confirmPasteNative": false,
   "claudeCode.hideOnboarding": true,
+  "workbench.iconTheme": "helium-icon-theme",
+  "workbench.preferredDarkColorTheme": "Bearded Theme Anthracite",
 }
