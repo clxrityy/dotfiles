@@ -33,14 +33,11 @@
   "[rust]": {
     "editor.defaultFormatter": "rust-lang.rust-analyzer"
   },
-  "[ini]": {
-    "editor.defaultFormatter": "xshrim.txt-syntax"
-  },
   "[javascriptreact]": {
-    "editor.defaultFormatter": "dsznajder.es7-react-js-snippets"
+    "editor.defaultFormatter": "vscode.typescript-language-features"
   },
   "[svg]": {
-    "editor.defaultFormatter": "jock.svg"
+    "editor.defaultFormatter": "redhat.vscode-xml"
   },
   "chat.useClaudeMdFile": true,
   "window.menuStyle": "inherit",
@@ -152,7 +149,6 @@
       ]
     }
   },
-  "chat.agent.thinkingStyle": "fixedScrolling",
   "chat.checkpoints.showFileChanges": true,
   "chat.editing.autoAcceptDelay": 4,
   "chat.editor.fontFamily": "monospace",
@@ -166,7 +162,7 @@
   "inlineChat.accessibleDiffView": "on",
   "inlineChat.enableV2": true,
   "inlineChat.holdToSpeech": false,
-  "workbench.colorTheme": "Developers Theme",
+  "workbench.colorTheme": "Bearded Themanopia (Experimental)",
   "window.closeWhenEmpty": true,
   "accessibility.dimUnfocused.enabled": false,
   "accessibility.underlineLinks": true,
@@ -265,7 +261,7 @@
   "markdown-preview-enhanced.liveUpdate": false,
   "editor.autoIndent": "advanced",
   "markdown-preview-enhanced.revealjsTheme": "vscode.css",
-  "workbench.productIconTheme": "developer-icons",
+  "workbench.productIconTheme": "Default",
   "chat.mcp.gallery.enabled": true,
   "chat.tools.urls.autoApprove": {
     "https://www.rust-lang.org": true,
@@ -300,7 +296,7 @@
   "markdown-preview-enhanced.codeBlockTheme": "auto.css",
   "jdk.telemetry.enabled": false,
   "[markdown]": {
-    "editor.defaultFormatter": "DavidAnson.vscode-markdownlint"
+    "editor.defaultFormatter": "vscode.markdown-language-features"
   },
   "json.schemaDownload.trustedDomains": {
     "https://schemastore.azurewebsites.net/": true,
@@ -324,10 +320,6 @@
   "chat.includeReferencedInstructions": true,
   "chat.restoreLastPanelSession": true,
   "workbench.browser.showInTitleBar": false,
-  "chat.agent.thinking.phrases": {
-    "mode": "append",
-    "phrases": []
-  },
   "remote.SSH.defaultForwardedPorts": [],
   "remote.SSH.useExecServer": false,
   "remote-explorer.collapseRecentFolders": true,
@@ -349,7 +341,7 @@
     "org.mockito.Answers.*"
   ],
   "chat.tips.enabled": false,
-  "workbench.preferredLightColorTheme": "paddy-genmaicha",
+  "workbench.preferredLightColorTheme": "Bearded Theme HC Brewing Storm",
   "workbench.navigationControl.enabled": false,
   "chat.titleBar.openInAgentsWindow.enabled": false,
   "chat.agent.maxRequests": 10,
@@ -396,4 +388,5 @@
   "claudeCode.hideOnboarding": true,
   "workbench.iconTheme": "helium-icon-theme",
   "workbench.preferredDarkColorTheme": "Bearded Theme Anthracite",
+  "claudeCode.newLook": true,
 }
