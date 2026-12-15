@@ -155,7 +155,7 @@ main() {
             ;;
         *)
             log_error "Unsupported OS: $os (${OSTYPE:-unknown})"
-          log_error "Supported: macOS, Fedora, Rocky Linux, Debian"
+            log_error "Supported: macOS, Fedora, Rocky Linux, Debian, Windows (Git Bash)"
             exit 1
             ;;
     esac
