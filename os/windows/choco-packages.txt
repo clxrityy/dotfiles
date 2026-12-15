@@ -1,11 +1,24 @@
-# One Chocolatey package id per line.
-git
-gh
-powershell-core
+# One Chocolatey package per line: <package-id> [command]
+# If [command] is already on PATH the package is skipped (covers tools installed outside choco).
+git             git
+gh              gh
+powershell-core pwsh
 microsoft-windows-terminal
-starship
-nerdfont-hack
-vscode
-nano
-htop
-fastfetch
+starship        starship
+nerd-fonts-hack
+vscode          code
+nano            nano
+fastfetch       fastfetch
+
+# Unix CLI tools for Git Bash.
+make            make
+jq              jq
+ripgrep         rg
+fd              fd
+fzf             fzf
+bat             bat
+eza             eza
+zoxide          zoxide
+wget            wget
+zip             zip
+bottom          btm

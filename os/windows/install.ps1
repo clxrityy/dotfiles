@@ -16,12 +16,13 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $global:Dotfiles = @{
-    DryRun  = [bool]$DryRun
-    Force   = [bool]$Force
-    Verbose = [bool]$VerboseLog
-    Root    = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-    Win     = $PSScriptRoot
-    Stamp   = (Get-Date -Format 'yyyyMMdd-HHmmss')
+    DryRun   = [bool]$DryRun
+    Force    = [bool]$Force
+    Verbose  = [bool]$VerboseLog
+    Root     = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+    Win      = $PSScriptRoot
+    Stamp    = (Get-Date -Format 'yyyyMMdd-HHmmss')
+    Warnings = [System.Collections.Generic.List[string]]::new()
 }
 
 . (Join-Path $PSScriptRoot 'lib\common.ps1')
@@ -74,4 +75,12 @@ Invoke-PackagesModule
 Invoke-LinksModule
 if (-not $SkipDebloat) { Invoke-DebloatModule }
 
-Write-Ok 'Windows setup complete. Sign out/in (or reboot) to apply all changes.'
+$warnings = $global:Dotfiles.Warnings
+if ($warnings.Count -eq 0) {
+    Write-Ok 'Windows setup complete. Sign out/in (or reboot) to apply all changes.'
+} else {
+    Write-Host ''
+    Write-Host "[WARN]  Windows setup complete with $($warnings.Count) warning(s):" -ForegroundColor Yellow
+    foreach ($w in $warnings) { Write-Host "          - $w" -ForegroundColor Yellow }
+    Write-Info 'Sign out/in (or reboot) to apply all changes.'
+}

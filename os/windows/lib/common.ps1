@@ -3,7 +3,12 @@
 
 function Write-Info  { param([string]$Message) Write-Host "[INFO]  $Message" -ForegroundColor Cyan }
 function Write-Ok    { param([string]$Message) Write-Host "[OK]    $Message" -ForegroundColor Green }
-function Write-Warn  { param([string]$Message) Write-Host "[WARN]  $Message" -ForegroundColor Yellow }
+function Write-Warn {
+    param([string]$Message)
+    Write-Host "[WARN]  $Message" -ForegroundColor Yellow
+    # Collected for the end-of-run summary. (An empty list is falsy, so compare with $null.)
+    if ($global:Dotfiles -and $null -ne $global:Dotfiles.Warnings) { $global:Dotfiles.Warnings.Add($Message) }
+}
 function Write-Err   { param([string]$Message) Write-Host "[ERROR] $Message" -ForegroundColor Red }
 function Write-Debug2 {
     param([string]$Message)
@@ -82,22 +87,18 @@ function New-Link {
     }
 }
 
-# Copy $Target to $Path for apps that can't follow symlinks (e.g. Windows Terminal); backs up a differing real file.
-function Copy-Config {
-    param([string]$Path, [string]$Target)
-
-    if (-not (Test-Path $Target)) {
-        Write-Warn "Copy source missing, skipping: $Target"
-        return
-    }
+# Write $Content to $Path as a real file (for apps that can't follow symlinks, or rendered templates).
+# Skips an identical file; backs up a differing real file; replaces a symlink.
+function Set-ConfigContent {
+    param([string]$Path, [string]$Content)
 
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
-    if ($item -and -not $item.LinkType -and ((Get-FileHash $Path).Hash -eq (Get-FileHash $Target).Hash)) {
+    if ($item -and -not $item.LinkType -and ([IO.File]::ReadAllText($Path) -ceq $Content)) {
         Write-Debug2 "Already up to date: $Path"
         return
     }
 
-    Invoke-Step "copy $Target -> $Path" {
+    Invoke-Step "write $Path" {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path) | Out-Null
         if ($item) {
             if ($item.LinkType) {
@@ -108,8 +109,40 @@ function Copy-Config {
                 Write-Info "Backed up existing file: $backup"
             }
         }
-        Copy-Item -LiteralPath $Target -Destination $Path -Force
+        # UTF-8 without BOM, content written as-is (keeps LF line endings).
+        [IO.File]::WriteAllText($Path, $Content, (New-Object Text.UTF8Encoding $false))
     }
+}
+
+# Copy $Target to $Path, optionally replacing __KEY__ tokens from $Vars.
+function Copy-Config {
+    param([string]$Path, [string]$Target, [hashtable]$Vars = @{})
+
+    if (-not (Test-Path $Target)) {
+        Write-Warn "Copy source missing, skipping: $Target"
+        return
+    }
+
+    $content = [IO.File]::ReadAllText($Target)
+    foreach ($key in $Vars.Keys) { $content = $content.Replace("__$($key)__", [string]$Vars[$key]) }
+    Set-ConfigContent $Path $content
+}
+
+# First installed Hack Nerd Font family (names differ between Nerd Fonts v2 and v3).
+function Get-TerminalFont {
+    $candidates = 'Hack Nerd Font Mono', 'Hack Nerd Font', 'HackNerdFontMono', 'Hack NF'
+    $families = @()
+    try {
+        Add-Type -AssemblyName System.Drawing
+        $families = (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }
+    } catch {
+        Write-Debug2 "Font enumeration failed: $($_.Exception.Message)"
+    }
+    foreach ($name in $candidates) {
+        if ($families -contains $name) { return $name }
+    }
+    Write-Warn "No Hack Nerd Font found (tried: $($candidates -join ', ')); using Cascadia Mono."
+    return 'Cascadia Mono'
 }
 
 # Pick up PATH changes made by installers without opening a new shell.

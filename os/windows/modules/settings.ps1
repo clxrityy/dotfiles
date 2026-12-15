@@ -15,10 +15,9 @@ function Invoke-SettingsModule {
     # Taskbar: drop search, task view, widgets, chat and the Copilot button.
     Set-RegValue "$hkcu\Search" 'SearchboxTaskbarMode' 0
     Set-RegValue $adv 'ShowTaskViewButton' 0
-    Set-RegValue $adv 'TaskbarDa' 0
     Set-RegValue $adv 'TaskbarMn' 0
     Set-RegValue $adv 'ShowCopilotButton' 0
-    # TaskbarDa is write-protected on recent builds; the policy is the reliable switch.
+    # Widgets: HKCU TaskbarDa is write-protected on recent builds, so use the policy instead.
     Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' 'AllowNewsAndInterests' 0
 
     # Dark mode.
@@ -59,6 +58,22 @@ function Invoke-SettingsModule {
     # Long paths and Developer Mode (non-admin symlinks, sideloading).
     Set-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled' 1
     Set-RegValue "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" 'AllowDevelopmentWithoutDevLicense' 1
+
+    # Built-in sudo (Windows 11 24H2+), inline mode so it behaves like Unix sudo.
+    $sudo = Join-Path $env:SystemRoot 'System32\sudo.exe'
+    if (Test-Path $sudo) {
+        Invoke-Step 'enable sudo (inline)' {
+            & $sudo config --enable normal | Out-Null
+            if ($LASTEXITCODE) { throw "sudo config exited with $LASTEXITCODE" }
+        }
+    } else {
+        Write-Debug2 'sudo.exe not available on this build; skipping.'
+    }
+
+    # Windows Terminal as the default console host, so cmd/powershell/console apps open in it.
+    $startup = 'HKCU:\Console\%%Startup'
+    Set-RegValue $startup 'DelegationConsole' '{2EACA947-7F5F-4CFA-BA87-8F7FBEEFBE69}' 'String'
+    Set-RegValue $startup 'DelegationTerminal' '{E12CFF52-A866-4C77-9A90-F570A7AA2C6B}' 'String'
 
     # Explorer owns most of these keys; restarting it applies them without a reboot.
     Invoke-Step 'restart Explorer' {

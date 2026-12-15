@@ -1,20 +1,63 @@
 {
   "$schema": "https://aka.ms/terminal-profiles-schema",
   "defaultProfile": "{2ece5bfe-50ed-5f3a-ab87-5cd4baafed2b}",
-  "theme": "dark",
+  "theme": "Midnight",
   "copyOnSelect": true,
   "confirmCloseAllTabs": false,
+  "centerOnLaunch": true,
+  "initialCols": 120,
+  "initialRows": 32,
+  "showTabsInTitlebar": true,
+  "tabWidthMode": "titleLength",
   "profiles": {
     "defaults": {
       "colorScheme": "Midnight Vibrant",
       "cursorShape": "underscore",
-      "padding": "8",
+      "padding": "10, 8",
+      "opacity": 95,
+      "useAcrylic": true,
+      "intenseTextStyle": "bright",
+      "antialiasingMode": "cleartype",
       "font": {
-        "face": "Hack Nerd Font",
-        "size": 11
+        "face": "__FONT__",
+        "size": 11,
+        "cellHeight": "1.2"
+      }
+    },
+    "list": [
+      {
+        "guid": "{2ece5bfe-50ed-5f3a-ab87-5cd4baafed2b}",
+        "name": "Git Bash",
+        "startingDirectory": "%USERPROFILE%"
+      },
+      {
+        "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+        "hidden": true
+      },
+      {
+        "guid": "{b453ae62-4e3d-5e58-b989-0a998ec441b8}",
+        "hidden": true
+      }
+    ]
+  },
+  "themes": [
+    {
+      "name": "Midnight",
+      "window": {
+        "applicationTheme": "dark",
+        "useMica": true
+      },
+      "tabRow": {
+        "background": "#0A0C10FF",
+        "unfocusedBackground": "#0A0C10FF"
+      },
+      "tab": {
+        "background": "#1B1F27FF",
+        "unfocusedBackground": "#0A0C10FF",
+        "showCloseButton": "hover"
       }
     }
-  },
+  ],
   "schemes": [
     {
       "name": "Midnight Vibrant",

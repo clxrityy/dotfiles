@@ -7,16 +7,26 @@ function Invoke-LinksModule {
     $cfg = Join-Path $global:Dotfiles.Win 'config'
     $docs = [Environment]::GetFolderPath('MyDocuments')
 
+    # Runs after the packages module, so a font installed this run is found.
+    $font = Get-TerminalFont
+    Write-Debug2 "terminal font: $font"
+    $vars = @{ FONT = $font }
+
     # Windows Terminal (Store package path; the folder may not exist before first launch).
-    # Copied, not linked: the Terminal fails to load a symlinked settings.json.
+    # Rendered and copied, not linked: the Terminal fails to load a symlinked settings.json.
     $wtDir = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState'
-    Copy-Config (Join-Path $wtDir 'settings.json') (Join-Path $cfg 'windows-terminal.settings.json')
+    Copy-Config (Join-Path $wtDir 'settings.json') (Join-Path $cfg 'windows-terminal.settings.json') $vars
+
+    # Standalone Git Bash window (mintty): same font and colors as the Terminal.
+    Copy-Config (Join-Path $HOME '.minttyrc') (Join-Path $cfg '.minttyrc') $vars
 
     # PowerShell 7 profile (starship init lives there).
     New-Link (Join-Path $docs 'PowerShell\Microsoft.PowerShell_profile.ps1') (Join-Path $cfg 'Microsoft.PowerShell_profile.ps1')
 
-    # Git Bash login config (default terminal profile).
+    # Git Bash (default terminal profile): login wrapper, interactive config, readline.
     New-Link (Join-Path $HOME '.bash_profile') (Join-Path $cfg '.bash_profile')
+    New-Link (Join-Path $HOME '.bashrc') (Join-Path $cfg '.bashrc')
+    New-Link (Join-Path $HOME '.inputrc') (Join-Path $cfg '.inputrc')
 
     # Shared starship config from the common package.
     New-Link (Join-Path $HOME '.config\starship.toml') (Join-Path $root 'common\.config\starship.toml')
@@ -41,12 +51,14 @@ function Set-GitConfig {
         }
     }
 
-    # Windows overrides: `cache` credential helper is unsupported; LF in repo, long paths on.
+    # Windows overrides: `cache` credential helper is unsupported; LF in repo, long paths
+    # and real symlinks on (Developer Mode allows them without admin).
     $overrides = [ordered]@{
         'credential.helper' = 'manager'
         'core.editor'       = 'code --wait'
         'core.autocrlf'     = 'input'
         'core.longpaths'    = 'true'
+        'core.symlinks'     = 'true'
     }
     foreach ($key in $overrides.Keys) {
         $value = $overrides[$key]
