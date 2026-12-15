@@ -2,3 +2,7 @@
 *.sh text eol=lf
 install.sh text eol=lf
 Makefile text eol=lf
+# Git Bash fails on CRLF in its startup files ($'\r': command not found).
+os/windows/config/.bash* text eol=lf
+os/windows/config/.inputrc text eol=lf
+os/windows/config/.minttyrc text eol=lf
