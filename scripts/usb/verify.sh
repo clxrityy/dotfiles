@@ -185,7 +185,7 @@ log_step "S.M.A.R.T. health (best-effort)"
 if command -v smartctl &>/dev/null; then
     SMART_STATUS=$(smartctl -H "$USB_DEVICE" 2>&1 | grep -i "overall-health\|result" || true)
     if [[ -n "$SMART_STATUS" ]]; then
-        if echo "$SMART_STATUS" | grep -qi "PASSED\|OK"; then
+        if grep -qi "PASSED\|OK" <<< "$SMART_STATUS"; then
             log_ok "$SMART_STATUS"
         else
             log_warn "$SMART_STATUS"
