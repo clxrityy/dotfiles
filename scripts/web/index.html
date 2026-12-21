@@ -1,0 +1,286 @@
+<!doctype html>
+<!--
+  scripts/web/index.html
+  Landing page template rendered by scripts/dev/build-pages.sh.
+  Placeholders: BASE_URL, COMMIT and BUILD_DATE, each wrapped in double at-signs.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1c1c1e">
+<meta name="description" content="Clone-free bootstrap for clxrityy/dotfiles.">
+<title>clxrityy/dotfiles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@500&display=swap">
+<script>document.documentElement.classList.add('js')</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --surface: #242426;
+    --hover: #2b2b2e;
+    --border: #3a3a3d;
+    --text: #d8d8d4;
+    --muted: #8e8e8a;
+    --accent: #7fb77e;
+    --on-accent: #16261a;
+    --label: Ubuntu, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --bar-h: 28px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: calc(var(--bar-h) + env(safe-area-inset-bottom));
+  }
+  main {
+    max-width: 760px;
+    margin-inline: auto;
+    padding: clamp(28px, 7vw, 64px) max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left));
+  }
+  h1 {
+    font: 600 clamp(1.5rem, 1.2rem + 1.5vw, 2rem)/1.2 var(--mono);
+    letter-spacing: -0.01em;
+    margin: 0 0 12px;
+  }
+  h1 .tilde { color: var(--accent); }
+  .intro { color: var(--muted); margin: 0 0 8px; max-width: 62ch; }
+  a { color: var(--text); text-decoration-color: var(--border); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  code.inline { font: 0.875em var(--mono); }
+
+  /* Panes: a label sits in the top border, like a tmux pane title. */
+  .pane {
+    position: relative;
+    margin-top: 32px;
+    padding: 18px 6px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: border-color .15s ease;
+  }
+  .pane:hover, .pane:focus-within { border-color: var(--accent); }
+  .pane-title, .copy-all {
+    position: absolute;
+    top: -0.5px;
+    transform: translateY(-50%);
+    padding: 0 8px;
+    font: 500 0.8125rem/1.6 var(--label);
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    /* Blend into the border: page colour above, pane colour below. */
+    background: linear-gradient(var(--bg) 50%, var(--surface) 50%);
+    transition: color .15s ease;
+  }
+  .pane-title { left: 12px; margin: 0; }
+  .pane:hover .pane-title, .pane:focus-within .pane-title { color: var(--accent); }
+  .copy-all {
+    right: 12px;
+    border: 0;
+    cursor: pointer;
+    padding-block: 6px;
+  }
+  .copy-all:hover, .copy-all.done { color: var(--accent); }
+
+  /* Command lines */
+  .line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 2px 2px 2px 10px;
+    border-radius: 6px;
+    font: 0.875rem/1.6 var(--mono);
+  }
+  .line:hover { background: var(--hover); }
+  .line + .line { margin-top: 2px; }
+  .line code {
+    display: block;
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 2ch;
+    text-indent: -2ch;
+  }
+
+  /* Syntax */
+  .p { color: #6e6e6a; user-select: none; -webkit-user-select: none; }
+  .c { color: #7fb77e; }
+  .f { color: #8fb3d9; }
+  .s { color: #d7b072; }
+  .o { color: #c49ab0; }
+  .t { color: #8fb3d9; }
+
+  /* Copy buttons (hidden without JS) */
+  .copy, .copy-all { display: none; }
+  .js .copy { display: grid; }
+  .js .copy-all { display: block; }
+  .copy {
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .copy:hover { color: var(--text); background: var(--border); }
+  .copy svg { width: 16px; height: 16px; }
+  .copy .ok, .copy.done .ic { display: none; }
+  .copy.done .ok { display: block; }
+  .copy.done { color: var(--accent); }
+
+  /* Status line */
+  .status {
+    position: fixed;
+    inset: auto 0 0 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: calc(var(--bar-h) + env(safe-area-inset-bottom));
+    padding: 0 max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px, env(safe-area-inset-left));
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 0.75rem/var(--bar-h) var(--mono);
+    white-space: nowrap;
+  }
+  .status .session { font-weight: 700; }
+  .status .msg { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .status .build { opacity: .85; }
+  @media (max-width: 520px) {
+    .status .date { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="tilde">~</span>/.dotfiles</h1>
+  <p class="intro">Clone-free bootstrap for <a href="https://github.com/clxrityy/dotfiles">clxrityy/dotfiles</a>. Each command downloads only that OS's bundle, verifies it against <a href="SHA256SUMS">SHA256SUMS</a>, extracts it to <code class="inline">~/.dotfiles</code> and runs the installer.</p>
+
+  <section class="pane" aria-labelledby="t-auto">
+    <h2 class="pane-title" id="t-auto">auto-detect · macos fedora rocky debian</h2>
+    <div class="line" data-label="install.sh">
+      <span class="p">$</span><code><span class="c">curl</span> <span class="f">-fsSL</span> <span class="s">@@BASE_URL@@/install.sh</span> <span class="o">|</span> <span class="c">bash</span></code>
+      <button class="copy" type="button" aria-label="Copy auto-detect command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+  </section>
+
+  <section class="pane" aria-labelledby="t-os">
+    <h2 class="pane-title" id="t-os">pick an OS · pass flags</h2>
+    <button class="copy-all" type="button" data-label="all OS commands">copy all</button>
+    <div class="line" data-label="macos">
+      <span class="p">$</span><code><span class="c">curl</span> <span class="f">-fsSL</span> <span class="s">@@BASE_URL@@/macos.sh</span>  <span class="o">|</span> <span class="c">bash</span> <span class="f">-s -- --dry-run --verbose</span></code>
+      <button class="copy" type="button" aria-label="Copy macOS command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+    <div class="line" data-label="fedora">
+      <span class="p">$</span><code><span class="c">curl</span> <span class="f">-fsSL</span> <span class="s">@@BASE_URL@@/fedora.sh</span> <span class="o">|</span> <span class="c">bash</span></code>
+      <button class="copy" type="button" aria-label="Copy Fedora command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+    <div class="line" data-label="rocky">
+      <span class="p">$</span><code><span class="c">curl</span> <span class="f">-fsSL</span> <span class="s">@@BASE_URL@@/rocky.sh</span>  <span class="o">|</span> <span class="c">bash</span></code>
+      <button class="copy" type="button" aria-label="Copy Rocky command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+    <div class="line" data-label="debian">
+      <span class="p">$</span><code><span class="c">curl</span> <span class="f">-fsSL</span> <span class="s">@@BASE_URL@@/debian.sh</span> <span class="o">|</span> <span class="c">bash</span></code>
+      <button class="copy" type="button" aria-label="Copy Debian command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+  </section>
+
+  <section class="pane" aria-labelledby="t-win">
+    <h2 class="pane-title" id="t-win">windows 11 · elevated powershell</h2>
+    <button class="copy-all" type="button" data-label="all Windows commands">copy all</button>
+    <div class="line" data-label="windows">
+      <span class="p">PS&gt;</span><code><span class="c">irm</span> <span class="s">@@BASE_URL@@/install.ps1</span> <span class="o">|</span> <span class="c">iex</span></code>
+      <button class="copy" type="button" aria-label="Copy Windows command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+    <div class="line" data-label="windows dry run">
+      <span class="p">PS&gt;</span><code><span class="o">&amp; (</span><span class="t">[scriptblock]::Create</span><span class="o">((</span><span class="c">irm</span> <span class="s">@@BASE_URL@@/install.ps1</span><span class="o">)))</span> <span class="f">-DryRun</span></code>
+      <button class="copy" type="button" aria-label="Copy Windows dry-run command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+  </section>
+
+  <section class="pane" aria-labelledby="t-read">
+    <h2 class="pane-title" id="t-read">read before you run</h2>
+    <div class="line" data-label="read install.sh">
+      <span class="p">$</span><code><span class="c">curl</span> <span class="f">-fsSL</span> <span class="s">@@BASE_URL@@/install.sh</span> <span class="o">|</span> <span class="c">less</span></code>
+      <button class="copy" type="button" aria-label="Copy read-first command"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button>
+    </div>
+  </section>
+</main>
+
+<footer class="status">
+  <span class="session">[dotfiles]</span>
+  <span class="msg" id="msg" role="status" aria-live="polite">0:install*</span>
+  <span class="build">@@COMMIT@@<span class="date"> · <time datetime="@@BUILD_DATE@@">@@BUILD_DATE@@</time></span></span>
+</footer>
+
+<script>
+(function () {
+  var msg = document.getElementById('msg');
+  var idle = msg.textContent;
+  var timer;
+
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        if (!legacyCopy(text)) throw new Error('copy failed');
+      });
+    }
+    return legacyCopy(text) ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+  }
+
+  function flash(btn, text) {
+    clearTimeout(timer);
+    document.querySelectorAll('.done').forEach(function (el) { el.classList.remove('done'); });
+    btn.classList.add('done');
+    msg.textContent = text;
+    timer = setTimeout(function () {
+      btn.classList.remove('done');
+      msg.textContent = idle;
+    }, 1600);
+  }
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.copy, .copy-all');
+    if (!btn) return;
+    var scope = btn.classList.contains('copy-all') ? btn.closest('.pane') : btn.closest('.line');
+    var label = btn.dataset.label || scope.dataset.label;
+    var text = Array.prototype.map.call(scope.querySelectorAll('code'), function (c) {
+      return c.textContent;
+    }).join('\n');
+    copyText(text).then(
+      function () { flash(btn, 'copied: ' + label); },
+      function () { flash(btn, 'copy failed, select the text instead'); }
+    );
+  });
+})();
+</script>
+</body>
+</html>

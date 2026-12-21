@@ -23,6 +23,9 @@ for f in install.sh install.ps1 SHA256SUMS index.html .nojekyll windows.zip; do
   assert_success "dist has $f" test -f "$OUT/$f"
 done
 
+assert_success "index.html uses the base URL" grep -q "file://$WORK/dist/install.sh" "$OUT/index.html"
+assert_failure "index.html has no leftover placeholders" grep -q '@@' "$OUT/index.html"
+
 for os in macos fedora rocky debian; do
   listing="$(tar -tzf "$OUT/$os.tar.gz" 2>/dev/null)"
   assert_success "$os bundle has install.sh" grep -qx 'dotfiles/install.sh' <<< "$listing"

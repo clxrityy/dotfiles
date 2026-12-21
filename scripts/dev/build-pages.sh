@@ -11,7 +11,7 @@
 #   install.ps1           Windows bootstrap
 #   windows.zip           Windows bundle
 #   SHA256SUMS            Checksums verified by the bootstrap scripts
-#   index.html            Landing page listing the commands
+#   index.html            Landing page listing the commands (from scripts/web/index.html)
 #
 # Usage:
 #   ./scripts/dev/build-pages.sh [--out <dir>] [--base-url <url>]
@@ -143,50 +143,10 @@ sed -e "s|'https://dotfiles.clxrity.xyz'|'$BASE_URL'|" \
 
 touch "$OUT_DIR/.nojekyll"
 
-cat > "$OUT_DIR/index.html" << EOF
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>clxrityy/dotfiles</title>
-<style>
-  :root { color-scheme: light dark; --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --code: #f6f8fa; --border: #d1d9e0; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --code: #161b22; --border: #30363d; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 48px 16px; }
-  h1 { font-size: 1.6rem; margin: 0 0 4px; }
-  h2 { font-size: 1.05rem; margin: 32px 0 8px; }
-  p, small { color: var(--muted); }
-  pre { background: var(--code); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 14px; }
-  a { color: inherit; }
-</style>
-</head>
-<body>
-<main>
-  <h1>~/.dotfiles</h1>
-  <p>Clone-free bootstrap for <a href="https://github.com/clxrityy/dotfiles">clxrityy/dotfiles</a>. Each command downloads only that OS's bundle, verifies it against <a href="SHA256SUMS">SHA256SUMS</a>, extracts it to <code>~/.dotfiles</code> and runs the installer.</p>
-
-  <h2>Auto-detect (macOS, Fedora, Rocky, Debian)</h2>
-  <pre>curl -fsSL $BASE_URL/install.sh | bash</pre>
-
-  <h2>Pick an OS / pass flags</h2>
-  <pre>curl -fsSL $BASE_URL/macos.sh  | bash -s -- --dry-run --verbose
-curl -fsSL $BASE_URL/fedora.sh | bash
-curl -fsSL $BASE_URL/rocky.sh  | bash
-curl -fsSL $BASE_URL/debian.sh | bash</pre>
-
-  <h2>Windows 11 (elevated PowerShell)</h2>
-  <pre>irm $BASE_URL/install.ps1 | iex
-&amp; ([scriptblock]::Create((irm $BASE_URL/install.ps1))) -DryRun</pre>
-
-  <h2>Read before you run</h2>
-  <pre>curl -fsSL $BASE_URL/install.sh | less</pre>
-
-  <small>Built from ${COMMIT} on ${BUILD_DATE}.</small>
-</main>
-</body>
-</html>
-EOF
+# Landing page: static template with build-time placeholders.
+sed -e "s|@@BASE_URL@@|$BASE_URL|g" \
+    -e "s|@@COMMIT@@|$COMMIT|g" \
+    -e "s|@@BUILD_DATE@@|$BUILD_DATE|g" \
+    "$REPO_DIR/scripts/web/index.html" > "$OUT_DIR/index.html"
 
 printf 'Done. %s files in %s\n' "$(find "$OUT_DIR" -type f | wc -l | tr -d ' ')" "$OUT_DIR"
