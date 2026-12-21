@@ -261,7 +261,6 @@
   "markdown-preview-enhanced.liveUpdate": false,
   "editor.autoIndent": "advanced",
   "markdown-preview-enhanced.revealjsTheme": "vscode.css",
-  "workbench.productIconTheme": "Default",
   "chat.mcp.gallery.enabled": true,
   "chat.tools.urls.autoApprove": {
     "https://www.rust-lang.org": true,
@@ -319,7 +318,7 @@
   "github.copilot.chat.conversationTranscriptLookup.enabled": true,
   "chat.includeReferencedInstructions": true,
   "chat.restoreLastPanelSession": true,
-  "workbench.browser.showInTitleBar": false,
+  "workbench.browser.showInTitleBar": true,
   "remote.SSH.defaultForwardedPorts": [],
   "remote.SSH.useExecServer": false,
   "remote-explorer.collapseRecentFolders": true,
@@ -386,7 +385,7 @@
   "claudeCode.preferredLocation": "panel",
   "explorer.confirmPasteNative": false,
   "claudeCode.hideOnboarding": true,
-  "workbench.iconTheme": "helium-icon-theme",
-  "workbench.preferredDarkColorTheme": "Bearded Theme Anthracite",
   "claudeCode.newLook": true,
+  "window.density.layout": "compact",
+  "workbench.iconTheme": "helium-icon-theme",
 }
