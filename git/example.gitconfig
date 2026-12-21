@@ -7,13 +7,32 @@
 
 [user]
 	name = Your Name
+	username = your-username
 	email = 12345678+github-username@users.noreply.github.com
 
 [core]
 	editor = code
+    whitespace = fix,-indent-with-non-tab,trailing-space,cr-at-eol
+	excludesFile = ~/.gitignore_global
+
+[column]
+	ui = auto
+
+[checkout]
+	defaultRemote = origin
+
+[push]
+	autoSetupRemote = true
+	followTags = true
+	useForceIfIncludes = true
+	default = matching
+[fetch]
+	prune = true
+	pruneTags = true
+	all = true
 
 [init]
-	defaultBranch = main
+	defaultBranch = master
 
 [push]
 	autoSetupRemote = true
