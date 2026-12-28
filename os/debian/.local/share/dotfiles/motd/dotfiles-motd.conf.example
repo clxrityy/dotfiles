@@ -1,9 +1,32 @@
 # /etc/default/dotfiles-motd
 #
-# Copy customized values here to personalize the Debian MOTD.
+# Personalize the login message. Delete a line to go back to its default.
+# Preview changes with: sudo dotfiles-debian-motd
 
 MOTD_OWNER="clarity"
+# Shown in the boxed header, which is used when there is no ASCII art.
 MOTD_ROLE="Debian workstation"
 MOTD_TAGLINE="Linux where it counts, familiar where it helps."
+
+# Sections to show, in this order. Remove a name to hide it.
+# Sections that don't apply to this machine hide themselves.
+MOTD_SECTIONS="cpu memory disk nvme network pi tailscale services security"
+
 # Space-separated systemd service names without the .service suffix.
 MOTD_SERVICES="ssh docker tailscaled"
+
+# ASCII art: auto (raspberry on a Raspberry Pi, otherwise none), none, or the
+# path to a text file. Color it with tags: {red} {green} {yellow} {blue}
+# {magenta} {cyan} {white} {gray} {bold} {reset}. Colors end with each line.
+MOTD_ART_FILE="auto"
+
+# auto, always or never.
+MOTD_COLOR="auto"
+# Color of the labels: any color from the list above.
+MOTD_ACCENT="cyan"
+
+# When values turn yellow and red.
+MOTD_WARN_PERCENT=75
+MOTD_CRIT_PERCENT=90
+MOTD_WARN_TEMP=70
+MOTD_CRIT_TEMP=80

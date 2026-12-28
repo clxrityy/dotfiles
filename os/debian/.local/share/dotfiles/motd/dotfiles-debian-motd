@@ -2,98 +2,636 @@
 # os/debian/.local/share/dotfiles/motd/dotfiles-debian-motd
 #
 # Purpose:
-#   Render a custom Debian MOTD with personalization and quick system health.
+#   Render the login message: ASCII art, a system summary and health sections.
+#   Settings live in /etc/default/dotfiles-motd.
+#
+# Usage:
+#   dotfiles-debian-motd           # preview (use sudo to see every value)
+#   dotfiles-debian-motd --login   # what /etc/update-motd.d runs at login
+#
+# Notes:
+#   - `set -e` is deliberately off. A failed check must show "n/a", not cut the
+#     message short, and nothing here may block a login. External commands that
+#     could hang run through `limit`.
 
-set -euo pipefail
+set -uo pipefail
 
-CONFIG_FILE="/etc/default/dotfiles-motd"
+# PAM runs this with an almost empty environment.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export LC_ALL=C.UTF-8
 
-if [[ -f "$CONFIG_FILE" ]]; then
+CONFIG_FILE="${DOTFILES_MOTD_CONFIG:-/etc/default/dotfiles-motd}"
+CACHE_DIR="/var/cache/dotfiles-motd"
+LOGIN_MODE=false
+
+if [[ -r "$CONFIG_FILE" ]]; then
   # shellcheck source=/dev/null
   source "$CONFIG_FILE"
 fi
 
 : "${MOTD_OWNER:=friend}"
 : "${MOTD_ROLE:=Debian workstation}"
-: "${MOTD_TAGLINE:=Welcome back. Build something good today.}"
+: "${MOTD_TAGLINE:=Build something good today.}"
+: "${MOTD_SECTIONS:=cpu memory disk nvme network pi tailscale services security}"
 : "${MOTD_SERVICES:=ssh docker tailscaled}"
+: "${MOTD_ART_FILE:=auto}"
+: "${MOTD_COLOR:=auto}"
+: "${MOTD_ACCENT:=cyan}"
+: "${MOTD_WARN_PERCENT:=75}"
+: "${MOTD_CRIT_PERCENT:=90}"
+: "${MOTD_WARN_TEMP:=70}"
+: "${MOTD_CRIT_TEMP:=80}"
 
-get_uptime_pretty() {
-  uptime -p 2>/dev/null | sed 's/^up //' || printf '%s' 'unknown'
+# --- Colors -----------------------------------------------------------------
+
+declare -A COLORS=(
+  [red]=$'\e[31m' [green]=$'\e[32m' [yellow]=$'\e[33m' [blue]=$'\e[34m'
+  [magenta]=$'\e[35m' [cyan]=$'\e[36m' [white]=$'\e[37m' [gray]=$'\e[90m'
+  [bold]=$'\e[1m' [reset]=$'\e[0m'
+)
+
+setup_colors() {
+  local use=false name
+  case "$MOTD_COLOR" in
+    always) use=true ;;
+    never)  use=false ;;
+    # At login the output goes to a file first, so it never looks like a terminal.
+    *) if [[ "$LOGIN_MODE" == true || -t 1 ]]; then use=true; fi ;;
+  esac
+  if [[ "$use" == false ]]; then
+    for name in "${!COLORS[@]}"; do COLORS[$name]=""; done
+  fi
+  ACCENT="${COLORS[$MOTD_ACCENT]-${COLORS[cyan]}}"
+  RESET="${COLORS[reset]}"
 }
 
-get_load_average() {
-  awk '{print $1 ", " $2 ", " $3}' /proc/loadavg 2>/dev/null || printf '%s' 'unknown'
+render_tags() {
+  # Replace {color} tags. Other braces are left alone, so art can use them.
+  local text="$1" name
+  for name in "${!COLORS[@]}"; do
+    text="${text//"{$name}"/${COLORS[$name]}}"
+  done
+  printf '%s' "$text"
 }
 
-get_memory_summary() {
-  if command -v free >/dev/null 2>&1; then
-    free -h | awk '/^Mem:/ {print $3 " / " $2}'
-  else
-    printf '%s' 'unknown'
+strip_tags() {
+  local text="$1" name
+  for name in "${!COLORS[@]}"; do text="${text//"{$name}"/}"; done
+  printf '%s' "$text"
+}
+
+paint() {
+  # paint <color> <text>
+  printf '%s%s%s' "${COLORS[$1]}" "$2" "$RESET"
+}
+
+level_color() {
+  # level_color <value> <warn> <crit>
+  if ! [[ "$1" =~ ^[0-9]+$ ]]; then printf 'gray'
+  elif (( $1 >= $3 )); then printf 'red'
+  elif (( $1 >= $2 )); then printf 'yellow'
+  else printf 'green'
   fi
 }
 
-get_root_disk_summary() {
-  df -h / 2>/dev/null | awk 'NR==2 {print $3 " / " $2 " (" $5 ")"}' || printf '%s' 'unknown'
+# --- Formatting -------------------------------------------------------------
+
+row() {
+  # row <label> <text>
+  printf '  %s%-11s%s%s\n' "$ACCENT" "$1" "$RESET" "$2"
 }
 
-get_ip_summary() {
-  hostname -I 2>/dev/null | awk '{$1=$1; print}' || printf '%s' 'unavailable'
+bar() {
+  # bar <percent>, for example: ███░░░░░░░  30%
+  local percent="$1" filled color i out=""
+  if ! [[ "$percent" =~ ^[0-9]+$ ]]; then printf 'n/a'; return; fi
+  (( percent > 100 )) && percent=100
+  filled=$(( (percent + 5) / 10 ))
+  color="$(level_color "$percent" "$MOTD_WARN_PERCENT" "$MOTD_CRIT_PERCENT")"
+  for (( i = 0; i < 10; i++ )); do
+    if (( i < filled )); then out+="█"; else out+="░"; fi
+  done
+  printf '%s %3d%%' "$(paint "$color" "$out")" "$percent"
 }
 
-get_updates_count() {
-  if ! command -v apt >/dev/null 2>&1; then
-    printf '%s' 'n/a'
-    return 0
-  fi
-
-  apt list --upgradable 2>/dev/null | awk 'NR>1 && NF {count++} END {print count+0}'
-}
-
-get_service_status() {
-  local service_name="$1"
-
-  if ! command -v systemctl >/dev/null 2>&1; then
-    printf '%s' 'unknown'
-    return 0
-  fi
-
-  if ! systemctl list-unit-files --type=service --no-legend 2>/dev/null | awk '{print $1}' | grep -qx "${service_name}.service"; then
-    printf '%s' 'not-installed'
-    return 0
-  fi
-
-  if systemctl is-active --quiet "$service_name"; then
-    printf '%s' 'active'
-  else
-    printf '%s' 'inactive'
+human_bytes() {
+  # human_bytes 1536 -> 1.5K
+  local value="$1" units=(B K M G T P) unit=0 rest=0
+  if ! [[ "$value" =~ ^[0-9]+$ ]]; then printf 'n/a'; return; fi
+  while (( value >= 1024 && unit < 5 )); do
+    rest=$(( value % 1024 * 10 / 1024 ))
+    value=$(( value / 1024 ))
+    unit=$(( unit + 1 ))
+  done
+  if (( unit == 0 )); then printf '%dB' "$value"
+  else printf '%d.%d%s' "$value" "$rest" "${units[unit]}"
   fi
 }
 
-print_services() {
-  local service_name status
-  for service_name in $MOTD_SERVICES; do
-    status="$(get_service_status "$service_name")"
-    printf '  %-12s %s\n' "$service_name" "$status"
+temperature() {
+  # temperature <millidegrees>
+  if ! [[ "$1" =~ ^[0-9]+$ ]]; then printf 'n/a'; return; fi
+  local degrees=$(( $1 / 1000 ))
+  paint "$(level_color "$degrees" "$MOTD_WARN_TEMP" "$MOTD_CRIT_TEMP")" "${degrees}°C"
+}
+
+read_file() {
+  # Print the first line of a file, or nothing if it can't be read.
+  local line=""
+  [[ -r "$1" ]] && read -r line 2>/dev/null < "$1"
+  printf '%s' "$line"
+}
+
+limit() {
+  # Run a command quietly, giving up after two seconds.
+  timeout 2 "$@" 2>/dev/null
+}
+
+have() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+is_root() {
+  [[ "$(id -u)" -eq 0 ]]
+}
+
+pi_model() {
+  [[ -r /proc/device-tree/model ]] && tr -d '\0' < /proc/device-tree/model
+}
+
+is_pi() {
+  [[ "$(pi_model)" == *"Raspberry Pi"* ]]
+}
+
+# --- Live sample ------------------------------------------------------------
+
+physical_interfaces() {
+  # Connected interfaces backed by hardware, so no loopback, VPN or Docker.
+  local path
+  for path in /sys/class/net/*; do
+    [[ -e "$path/device" && "$(read_file "$path/carrier")" == 1 ]] && basename "$path"
   done
 }
 
-printf '\n'
-printf '  %s\n' '┌──────────────────────────────────────────────┐'
-printf '  %s\n' "│ Welcome back, ${MOTD_OWNER}."
-printf '  %s\n' "│ ${MOTD_ROLE}"
-printf '  %s\n' "│ ${MOTD_TAGLINE}"
-printf '  %s\n' '└──────────────────────────────────────────────┘'
-printf '\n'
-printf '  %-14s %s\n' 'Host' "$(hostname)"
-printf '  %-14s %s\n' 'Uptime' "$(get_uptime_pretty)"
-printf '  %-14s %s\n' 'Load avg' "$(get_load_average)"
-printf '  %-14s %s\n' 'Memory' "$(get_memory_summary)"
-printf '  %-14s %s\n' 'Root disk' "$(get_root_disk_summary)"
-printf '  %-14s %s\n' 'IP addresses' "$(get_ip_summary)"
-printf '  %-14s %s\n' 'APT updates' "$(get_updates_count) pending"
-printf '\n'
-printf '  Services\n'
-print_services
-printf '\n'
+cpu_times() {
+  # Print "<busy> <total>" from the first line of /proc/stat.
+  awk '/^cpu / {
+    for (i = 2; i <= 9; i++) total += $i
+    print total - $5 - $6, total
+    exit
+  }' /proc/stat 2>/dev/null
+}
+
+net_bytes() {
+  # net_bytes <interface> <rx|tx>
+  read_file "/sys/class/net/$1/statistics/$2_bytes"
+}
+
+take_sample() {
+  # Measure CPU and network over half a second, before starting other checks so
+  # that their own work isn't counted.
+  local interface busy1 total1 busy2 total2
+  local -A rx1=() tx1=()
+  declare -gA RX_RATE=() TX_RATE=()
+  CPU_PERCENT=""
+  mapfile -t INTERFACES < <(physical_interfaces)
+
+  read -r busy1 total1 < <(cpu_times)
+  for interface in "${INTERFACES[@]}"; do
+    rx1[$interface]="$(net_bytes "$interface" rx)"
+    tx1[$interface]="$(net_bytes "$interface" tx)"
+  done
+  sleep 0.5
+  read -r busy2 total2 < <(cpu_times)
+  for interface in "${INTERFACES[@]}"; do
+    RX_RATE[$interface]=$(( ($(net_bytes "$interface" rx) - ${rx1[$interface]:-0}) * 2 ))
+    TX_RATE[$interface]=$(( ($(net_bytes "$interface" tx) - ${tx1[$interface]:-0}) * 2 ))
+  done
+  if (( ${total2:-0} > ${total1:-0} )); then
+    CPU_PERCENT=$(( (busy2 - busy1) * 100 / (total2 - total1) ))
+  fi
+}
+
+# --- Sections ---------------------------------------------------------------
+
+section_cpu() {
+  local load freq temp text
+  load="$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)"
+  temp="$(read_file /sys/class/thermal/thermal_zone0/temp)"
+  freq="$(read_file /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq)"
+  text="$(bar "$CPU_PERCENT")"
+  [[ -n "$temp" ]] && text+="  $(temperature "$temp")"
+  [[ -n "$freq" ]] && text+="  $(( freq / 1000 )) MHz"
+  row "CPU" "$text  load ${load:-n/a}"
+}
+
+section_memory() {
+  local total available swap_total swap_free kills used text
+  read -r total available swap_total swap_free < <(awk '
+    { v[$1] = $2 }
+    END { print v["MemTotal:"], v["MemAvailable:"], v["SwapTotal:"], v["SwapFree:"] }
+  ' /proc/meminfo 2>/dev/null)
+  if ! [[ "${total:-}" =~ ^[1-9][0-9]*$ && "${available:-}" =~ ^[0-9]+$ ]]; then
+    row "Memory" "n/a"
+    return
+  fi
+
+  used=$(( total - available ))
+  text="$(bar $(( used * 100 / total )))"
+  text+="  $(human_bytes $(( used * 1024 ))) of $(human_bytes $(( total * 1024 )))"
+  kills="$(awk '$1 == "oom_kill" {print $2}' /proc/vmstat 2>/dev/null)"
+  if [[ "${kills:-0}" -gt 0 ]]; then
+    text+="  $(paint red "$kills killed for lack of memory since boot")"
+  fi
+  row "Memory" "$text"
+
+  if [[ "${swap_total:-0}" -gt 0 ]]; then
+    used=$(( swap_total - swap_free ))
+    row "Swap" "$(bar $(( used * 100 / swap_total )))  $(human_bytes $(( used * 1024 ))) of $(human_bytes $(( swap_total * 1024 )))"
+  fi
+}
+
+disk_usage() {
+  # disk_usage <mount point>
+  local size used percent
+  read -r size used percent < <(limit df -B1 --output=size,used,pcent "$1" | tail -n 1)
+  if [[ -z "${percent:-}" ]]; then printf 'n/a'; return; fi
+  printf '%s  %s of %s' "$(bar "${percent%\%}")" "$(human_bytes "$used")" "$(human_bytes "$size")"
+}
+
+section_disk() {
+  row "Disk /" "$(disk_usage /)"
+}
+
+smart_field() {
+  # smart_field <name>, reading `nvme smart-log` text on stdin.
+  awk -F: -v name="$1" '
+    { key = $1; gsub(/[[:space:]]/, "", key) }
+    key == name { gsub(/[^0-9xa-fA-F]/, "", $2); print $2; exit }
+  '
+}
+
+nvme_health() {
+  # nvme_health <device>
+  local smart warning worn spare errors color=green text
+  if ! have nvme; then paint gray "install nvme-cli for health"; return; fi
+  if ! is_root; then paint gray "health needs sudo"; return; fi
+  smart="$(limit nvme smart-log "$1")"
+  if [[ -z "$smart" ]]; then printf 'health n/a'; return; fi
+
+  warning="$(smart_field critical_warning <<< "$smart")"
+  worn="$(smart_field percentage_used <<< "$smart")"
+  spare="$(smart_field available_spare <<< "$smart")"
+  errors="$(smart_field media_errors <<< "$smart")"
+
+  text="healthy"
+  if [[ "${errors:-0}" != 0 ]]; then color=yellow; text="media errors"; fi
+  if [[ "${worn:-0}" =~ ^[0-9]+$ ]] && (( ${worn:-0} >= 90 )); then color=yellow; text="nearly worn out"; fi
+  if [[ ! "${warning:-0}" =~ ^(0x)?0+$ ]]; then color=red; text="SMART warning $warning"; fi
+  printf '%s  %s%% worn  %s%% spare  %s media errors' \
+    "$(paint "$color" "$text")" "${worn:-?}" "${spare:-?}" "${errors:-?}"
+}
+
+section_nvme() {
+  local path name model temp hwmon text target
+  for path in /sys/class/nvme/nvme*; do
+    [[ -e "$path" ]] || continue
+    name="$(basename "$path")"
+    model="$(read_file "$path/model")"
+    temp=""
+    for hwmon in "$path"/hwmon*/temp1_input "$path"/device/hwmon/hwmon*/temp1_input; do
+      if [[ -r "$hwmon" ]]; then temp="$(read_file "$hwmon")"; break; fi
+    done
+    text="${model:-$name}"
+    [[ -n "$temp" ]] && text+="  $(temperature "$temp")"
+    row "NVMe" "$text"
+    row "" "$(nvme_health "/dev/$name")"
+
+    # The disk section already covers /.
+    target=""
+    while read -r _ target; do
+      [[ -n "$target" && "$target" != / && "$target" != /boot* ]] || continue
+      row "" "$(disk_usage "$target")  $target"
+    done < <(lsblk -nro NAME,MOUNTPOINT "/dev/${name}n1" 2>/dev/null)
+    if [[ -z "$(lsblk -nro MOUNTPOINT "/dev/${name}n1" 2>/dev/null | tr -d '[:space:]')" ]]; then
+      row "" "$(paint gray "not in use")"
+    fi
+  done
+}
+
+network_link() {
+  # Wi-Fi signal and rate, or wired speed.
+  local interface="$1" signal rate speed
+  if [[ -d "/sys/class/net/$interface/wireless" ]]; then
+    signal="$(awk -v name="$interface:" '$1 == name { sub(/\./, "", $4); print $4 }' /proc/net/wireless 2>/dev/null)"
+    printf 'Wi-Fi'
+    if [[ "$signal" =~ ^-[0-9]+$ ]]; then
+      if (( signal >= -60 )); then paint green " ${signal} dBm"
+      elif (( signal >= -72 )); then paint yellow " ${signal} dBm"
+      else paint red " ${signal} dBm"
+      fi
+    fi
+    if have iw; then
+      rate="$(limit iw dev "$interface" link | awk '/tx bitrate/ {print int($3)}')"
+      [[ -n "$rate" ]] && printf ' %s Mbit/s' "$rate"
+    fi
+  else
+    speed="$(read_file "/sys/class/net/$interface/speed")"
+    if [[ "$speed" =~ ^[0-9]+$ ]]; then printf 'wired %s Mbit/s' "$speed"; else printf 'wired'; fi
+  fi
+}
+
+section_network() {
+  local interface address
+  if [[ ${#INTERFACES[@]} -eq 0 ]]; then
+    row "Network" "$(paint yellow "not connected")"
+    return
+  fi
+  for interface in "${INTERFACES[@]}"; do
+    address="$(ip -4 -o addr show dev "$interface" 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4; exit}')"
+    row "Network" "$interface  ${address:-no IPv4 address}  $(network_link "$interface")"
+    row "" "now ↓ $(human_bytes "${RX_RATE[$interface]:-}")/s ↑ $(human_bytes "${TX_RATE[$interface]:-}")/s  since boot ↓ $(human_bytes "$(net_bytes "$interface" rx)") ↑ $(human_bytes "$(net_bytes "$interface" tx)")"
+  done
+}
+
+describe_throttling() {
+  # describe_throttling <bits>, using the low four bits of get_throttled.
+  local bits="$1" out=""
+  (( bits & 1 )) && out+=", under-voltage"
+  (( bits & 2 )) && out+=", clock capped"
+  (( bits & 4 )) && out+=", throttled"
+  (( bits & 8 )) && out+=", temperature limit"
+  printf '%s' "${out#, }"
+}
+
+section_pi() {
+  is_pi || return 0
+  local raw text now past fan path
+  raw="$(limit vcgencmd get_throttled)"
+  raw="${raw#throttled=}"
+  if [[ "$raw" =~ ^0x[0-9a-fA-F]+$ ]]; then
+    now="$(describe_throttling $(( raw & 0xF )))"
+    past="$(describe_throttling $(( (raw >> 16) & 0xF )))"
+    if [[ -n "$now" ]]; then text="$(paint red "now: $now")"
+    elif [[ -n "$past" ]]; then text="$(paint yellow "earlier since boot: $past")"
+    else text="$(paint green "power and cooling OK")"
+    fi
+  else
+    text="power status n/a"
+  fi
+
+  for path in /sys/class/hwmon/*; do
+    if [[ "$(read_file "$path/name")" == pwmfan ]]; then
+      fan="$(read_file "$path/fan1_input")"
+      if [[ "$fan" == 0 ]]; then text+="  fan idle"; else text+="  fan ${fan:-n/a} RPM"; fi
+    fi
+  done
+  row "Pi" "$text"
+}
+
+section_tailscale() {
+  have tailscale || return 0
+  local status address online total exit_node text
+  if ! status="$(limit tailscale status)"; then
+    row "Tailscale" "$(paint red "not connected")"
+    return
+  fi
+  address="$(limit tailscale ip -4)"
+  # The first address listed is this machine.
+  read -r online total < <(awk '
+    /^(100\.|fd7a:)/ { if (seen++) { total++; if (!/ offline/) online++ } }
+    END { print online + 0, total + 0 }
+  ' <<< "$status")
+  exit_node="$(awk '/; exit node/ {print $2; exit}' <<< "$status")"
+  text="$(paint green connected)  ${address:-n/a}  $online of $total peers online"
+  [[ -n "$exit_node" ]] && text+="  exit node $exit_node"
+  row "Tailscale" "$text"
+}
+
+count_updates() {
+  # `apt list` is slow on a cold start, so root keeps the result for an hour,
+  # or until packages or package lists change.
+  local cache="$CACHE_DIR/updates" count
+  if [[ -n "$(find "$cache" -mmin -60 -newer /var/lib/dpkg/status -newer /var/lib/apt/lists 2>/dev/null)" ]]; then
+    count="$(read_file "$cache")"
+    if [[ "$count" =~ ^[0-9]+$ ]]; then printf '%s' "$count"; return; fi
+  fi
+  have apt || return 0
+  count="$(timeout 5 apt list --upgradable 2>/dev/null)" || return 0
+  count="$(grep -c '\[upgradable' <<< "$count")"
+  if is_root; then
+    { mkdir -p "$CACHE_DIR" && printf '%s\n' "$count" > "$cache"; } 2>/dev/null
+  fi
+  printf '%s' "$count"
+}
+
+section_services() {
+  local text="" name load active failed updates
+  local -a services=()
+  read -r -a services <<< "$MOTD_SERVICES"
+  if [[ ${#services[@]} -gt 0 ]]; then
+    while IFS='|' read -r name load active; do
+      name="${name%.service}"
+      if [[ "$load" == not-found ]]; then text+="  $(paint gray "$name (not installed)")"
+      elif [[ "$active" == active ]]; then text+="  $(paint green "● $name")"
+      else text+="  $(paint red "○ $name ($active)")"
+      fi
+    done < <(limit systemctl show -p Id,LoadState,ActiveState "${services[@]/%/.service}" | awk -F= '
+      $1 == "Id" { id = $2 }
+      $1 == "LoadState" { load = $2 }
+      $1 == "ActiveState" { active = $2 }
+      NF == 0 { print id "|" load "|" active; id = "" }
+      END { if (id != "") print id "|" load "|" active }
+    ')
+    text="${text:2}"
+    row "Services" "${text:-n/a}"
+  fi
+
+  if failed="$(limit systemctl list-units --failed --plain --no-legend)"; then
+    if [[ -n "$failed" ]]; then
+      row "Failed" "$(paint red "$(awk '{print $1}' <<< "$failed" | paste -sd ' ' -)")"
+    fi
+  fi
+
+  updates="$(count_updates)"
+  case "$updates" in
+    0)  text="up to date" ;;
+    "") text="n/a" ;;
+    *)  text="$(paint yellow "$updates available")" ;;
+  esac
+  [[ -e /run/reboot-required ]] && text+="  $(paint yellow "reboot needed")"
+  row "Updates" "$text"
+}
+
+previous_login() {
+  # Read `journalctl -o short-unix` "Accepted" lines, newest first, and print the
+  # login before this one as "<epoch> <user> <address>".
+  local skip="$1"
+  awk -v skip="$skip" '
+    {
+      for (i = 1; i < NF; i++) {
+        if ($i == "for") user = $(i + 1)
+        if ($i == "from") address = $(i + 1)
+      }
+      if (++seen > skip) { print int($1), user, address; exit }
+    }
+  '
+}
+
+section_security() {
+  local logins newest skip=0 when user address failed text
+  if is_root || id -nG | grep -qwE 'adm|systemd-journal'; then
+    logins="$(limit journalctl -u ssh -o short-unix -g '^Accepted ' -n 2 -r --no-pager -q)"
+    # sshd logs the current login before this message is shown. Leave it out.
+    newest="${logins%%.*}"
+    if [[ -n "${SSH_CONNECTION:-}" ]]; then skip=1
+    elif [[ "$LOGIN_MODE" == true && "$newest" =~ ^[0-9]+$ ]] && (( $(date +%s) - newest < 15 )); then skip=1
+    fi
+    read -r when user address < <(previous_login "$skip" <<< "$logins")
+    if [[ -n "${when:-}" ]]; then
+      row "Last SSH" "$(date -d "@$when" '+%a %d %b %H:%M')  $user from $address"
+    else
+      row "Last SSH" "none recorded"
+    fi
+
+    failed="$(limit journalctl -u ssh -S -24h -g '^(Failed|Invalid user)' -o cat --no-pager -q | grep -c .)"
+    text="$failed failed SSH attempts in 24h"
+    if (( failed > 0 )); then text="$(paint yellow "$text")"; fi
+  else
+    text="SSH history needs sudo"
+  fi
+
+  if is_root && have nft; then
+    if limit nft list table inet tailnet_only >/dev/null; then
+      text+="  $(paint green "firewall: tailnet only")"
+    # Tailscale adds rules of its own, so look for a policy that blocks traffic.
+    elif limit nft list ruleset | grep 'hook input.*policy drop' >/dev/null; then
+      text+="  $(paint green "firewall: on")"
+    else
+      text+="  $(paint yellow "firewall: off")"
+    fi
+  elif limit systemctl is-active --quiet nftables; then
+    text+="  firewall: service active"
+  fi
+  row "Security" "$text"
+}
+
+# --- Header -----------------------------------------------------------------
+
+art_path() {
+  local here
+  case "$MOTD_ART_FILE" in
+    none) return 0 ;;
+    auto)
+      is_pi || return 0
+      here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+      if [[ -r "$here/art/raspberry.txt" ]]; then
+        printf '%s' "$here/art/raspberry.txt"
+      else
+        printf '%s' "/usr/local/share/dotfiles/motd/raspberry.txt"
+      fi
+      ;;
+    *) printf '%s' "$MOTD_ART_FILE" ;;
+  esac
+}
+
+boot_device() {
+  local source
+  source="$(findmnt -nvo SOURCE / 2>/dev/null)"
+  case "$source" in
+    /dev/nvme*)   printf 'NVMe SSD' ;;
+    /dev/mmcblk*) printf 'SD card' ;;
+    *)            printf '%s' "${source:-unknown}" ;;
+  esac
+}
+
+summary_lines() {
+  local host os model up line
+  host="$(hostname)"
+  os="$(awk -F= '$1 == "PRETTY_NAME" {gsub(/"/, "", $2); print $2}' /etc/os-release 2>/dev/null)"
+  model="$(pi_model)"
+  [[ -n "$model" ]] || model="$(read_file /sys/class/dmi/id/product_name)"
+  up="$(uptime -p 2>/dev/null)"
+
+  printf '%s%s%s\n' "${COLORS[bold]}$ACCENT" "$host" "$RESET"
+  printf -v line '%*s' "$(( ${#host} > 24 ? ${#host} : 24 ))" ''
+  paint gray "${line// /─}"; printf '\n'
+  printf 'Welcome back, %s.\n' "$MOTD_OWNER"
+  paint gray "$MOTD_TAGLINE"; printf '\n\n'
+  [[ -n "$model" ]] && printf '%s\n' "$model"
+  printf '%s\n' "${os:-Debian}"
+  printf 'Kernel %s\n' "$(uname -r)"
+  printf 'Up %s\n' "${up#up }"
+  printf 'Running from %s\n' "$(boot_device)"
+}
+
+print_box_header() {
+  printf '  ┌──────────────────────────────────────────────┐\n'
+  printf '  │ Welcome back, %s.\n' "$MOTD_OWNER"
+  printf '  │ %s\n' "$MOTD_ROLE"
+  printf '  │ %s\n' "$MOTD_TAGLINE"
+  printf '  └──────────────────────────────────────────────┘\n\n'
+  row "Host" "$(hostname)"
+  row "Uptime" "$(uptime -p 2>/dev/null | sed 's/^up //')"
+}
+
+print_art_header() {
+  # Put the art on the left and the summary on the right.
+  local file="$1" plain width=0 i count padding
+  local -a art=() summary=()
+  mapfile -t art < "$file"
+  mapfile -t summary < <(summary_lines)
+  for (( i = 0; i < ${#art[@]}; i++ )); do
+    plain="$(strip_tags "${art[i]}")"
+    (( ${#plain} > width )) && width=${#plain}
+  done
+  count=$(( ${#art[@]} > ${#summary[@]} ? ${#art[@]} : ${#summary[@]} ))
+  for (( i = 0; i < count; i++ )); do
+    plain="$(strip_tags "${art[i]:-}")"
+    padding=$(( width - ${#plain} + 4 ))
+    printf '  %s%s%*s%s\n' "$(render_tags "${art[i]:-}")" "$RESET" "$padding" '' "${summary[i]:-}"
+  done
+}
+
+print_header() {
+  local file
+  file="$(art_path)"
+  if [[ -n "$file" && -r "$file" ]]; then print_art_header "$file"; else print_box_header; fi
+}
+
+# --- Main -------------------------------------------------------------------
+
+main() {
+  local work section i
+  local -a sections=() shown=()
+
+  [[ "${1:-}" == "--login" ]] && LOGIN_MODE=true
+  setup_colors
+  take_sample
+
+  read -r -a sections <<< "$MOTD_SECTIONS"
+  for section in "${sections[@]+"${sections[@]}"}"; do
+    declare -F "section_$section" >/dev/null && shown+=("$section")
+  done
+
+  # Run the sections side by side, then print them in order.
+  work="$(mktemp -d)" || return 0
+  # shellcheck disable=SC2064  # $work is local, so expand it now.
+  trap "rm -rf '$work'" EXIT
+  print_header > "$work/header" 2>/dev/null &
+  for i in "${!shown[@]}"; do
+    "section_${shown[i]}" > "$work/$i" 2>/dev/null &
+  done
+  wait
+
+  printf '\n'
+  cat "$work/header"
+  printf '\n'
+  for i in "${!shown[@]}"; do cat "$work/$i"; done
+  printf '\n'
+}
+
+# Allow tests to source this file without running it.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
