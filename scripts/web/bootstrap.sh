@@ -3,8 +3,9 @@
 # scripts/web/bootstrap.sh - Clone-free dotfiles bootstrap
 #
 # Published to GitHub Pages as `install.sh` (auto-detect OS) and as
-# `<os>.sh` (OS pinned). Downloads only that OS's bundle, verifies its
-# checksum, extracts it to ~/.dotfiles, then runs the bundled ./install.sh.
+# `<os>.sh` (OS pinned; `pi.sh` pins debian). Downloads only that OS's bundle,
+# verifies its checksum, extracts it to ~/.dotfiles, then runs the bundled
+# ./install.sh.
 #
 # Usage:
 #   curl -fsSL https://dotfiles.clxrity.xyz/install.sh | bash

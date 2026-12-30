@@ -1,0 +1,26 @@
+#!/usr/sbin/nft -f
+# Managed by dotfiles: setup-tailscale.sh firewall
+# Settings live in /etc/default/dotfiles-tailscale. Edits here are overwritten.
+#
+# Only reachable over Tailscale, plus the LAN recovery exceptions below.
+# Touches only its own table so Tailscale's rules survive a reload.
+table inet tailnet_only
+delete table inet tailnet_only
+table inet tailnet_only {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		iifname "lo" accept
+		ct state established,related accept
+		ct state invalid drop
+		iifname "tailscale0" accept
+		# Needed for IPv6 and DHCPv6 to keep working
+		icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, mld-listener-query } accept
+		ip6 saddr fe80::/10 udp dport 546 accept
+@@RECOVERY_RULES@@
+	}
+	chain forward {
+		# Docker-published ports skip the input chain, so block them here too
+		type filter hook forward priority filter; policy accept;
+		iifname { @@LAN_INTERFACES@@ } ct state new drop
+	}
+}

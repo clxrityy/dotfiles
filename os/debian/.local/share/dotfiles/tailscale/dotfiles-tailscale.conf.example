@@ -1,0 +1,16 @@
+# /etc/default/dotfiles-tailscale
+#
+# Settings for setup-tailscale.sh. This file stays on the machine and is never
+# committed, so it is the right place for device addresses.
+
+# Use the tailnet's DNS settings (MagicDNS).
+TAILSCALE_ACCEPT_DNS=true
+# Let Tailscale update itself.
+TAILSCALE_AUTO_UPDATE=true
+
+# Network interfaces the firewall closes to everything except recovery devices.
+FIREWALL_LAN_INTERFACES="wlan0 eth0"
+# Space-separated MAC addresses allowed to SSH in over the LAN when Tailscale
+# is down. On the device you add, turn off its private/random Wi-Fi address for
+# your home network first, or this stops working when the address changes.
+FIREWALL_RECOVERY_MACS=""

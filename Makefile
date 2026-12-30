@@ -1,4 +1,4 @@
-.PHONY: help copy-package pages
+.PHONY: help copy-package pages motd pi-nvme tailscale
 
 # ~/.dotiles/Makefile
 # 	Local development commands
@@ -7,8 +7,9 @@
 
 SCRIPTS_DIR := $(shell dirname $(realpath $(lastword $(MAKEFILE_LIST))))/scripts
 DEV_DIR := $(SCRIPTS_DIR)/dev
+DEBIAN_DIR := $(SCRIPTS_DIR)/../os/debian
 # Args forwarding for script-wrapper targets
-SCRIPT_ARG_TARGETS := copy-package migrate-package setup-git-access ssh2-to-openssh install pages
+SCRIPT_ARG_TARGETS := copy-package migrate-package setup-git-access ssh2-to-openssh install pages motd pi-nvme tailscale
 GOAL_ARGS := $(filter-out --,$(wordlist 2,$(words $(MAKECMDGOALS)), $(MAKECMDGOALS)))
 
 # Allow explicit ARGS="..." to override, otherwise fallback to goal-based args
@@ -61,6 +62,18 @@ migrate-package: ## Migrate package to new name/scope (usage: make migrate-packa
 
 setup-git-access: ## Bootstrap local Git identity and GitHub auth (usage: make setup-git-access [ARGS="--ssh --no-gh-auth"])
 	@${DEV_DIR}/setup-git-access.sh ${ARGS}
+
+# ---------------------------------------
+# Debian / Raspberry Pi
+# ---------------------------------------
+motd: ## Install or update the login message (Debian only)
+	@bash $(DEBIAN_DIR)/install.sh ${ARGS} --motd-only
+
+pi-nvme: ## Clone the SD card to the NVMe SSD and boot from it (Raspberry Pi only, usage: make pi-nvme ARGS="--status")
+	@bash $(DEBIAN_DIR)/.local/share/dotfiles/pi/setup-nvme.sh ${ARGS}
+
+tailscale: ## Set up Tailscale and its firewall (Debian only, usage: make tailscale ARGS="setup" | "firewall apply" | "firewall confirm")
+	@bash $(DEBIAN_DIR)/.local/share/dotfiles/tailscale/setup-tailscale.sh ${ARGS}
 
 # ---------------------------------------
 # USB / Ventoy setup

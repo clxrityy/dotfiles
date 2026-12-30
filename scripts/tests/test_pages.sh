@@ -37,6 +37,14 @@ for os in macos fedora rocky debian; do
   assert_eq "$os.sh pins the OS" "DEFAULT_OS=\"$os\"" "$(grep '^DEFAULT_OS=' "$OUT/$os.sh")"
 done
 
+# Raspberry Pi OS shares the Debian bundle.
+assert_eq "pi.sh pins debian" 'DEFAULT_OS="debian"' "$(grep '^DEFAULT_OS=' "$OUT/pi.sh")"
+assert_failure "pi has no bundle of its own" test -e "$OUT/pi.tar.gz"
+assert_success "SHA256SUMS lists pi.sh" grep -q ' pi\.sh$' "$OUT/SHA256SUMS"
+assert_success "index.html lists pi.sh" grep -q "file://$WORK/dist/pi.sh" "$OUT/index.html"
+assert_success "debian bundle has the NVMe script shown on the page" \
+  grep -qx 'dotfiles/os/debian/.local/share/dotfiles/pi/setup-nvme.sh' <<< "$(tar -tzf "$OUT/debian.tar.gz")"
+
 assert_success "windows bundle has install.ps1" \
   bash -c "unzip -l '$OUT/windows.zip' | grep -q 'dotfiles/os/windows/install.ps1'"
 
@@ -52,6 +60,10 @@ if command -v curl >/dev/null 2>&1; then
   assert_success "bootstrap extracts debian bundle" \
     bash "$OUT/debian.sh" --dir "$dest" --no-install
   assert_success "extracted bundle has debian installer" test -f "$dest/os/debian/install.sh"
+
+  assert_success "pi.sh extracts the debian bundle" \
+    bash "$OUT/pi.sh" --dir "$WORK/pi/.dotfiles" --no-install
+  assert_success "pi.sh bundle has debian installer" test -f "$WORK/pi/.dotfiles/os/debian/install.sh"
 
   mkdir -p "$WORK/gitco/.git"
   assert_failure "bootstrap refuses a git checkout" \

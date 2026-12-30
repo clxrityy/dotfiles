@@ -37,6 +37,7 @@ Scripts for managing, utilizing, and developing the dotfiles & environments
   - [x] `log.sh`: Logging functions for consistent log formatting and levels
   - [x] `os.sh`: OS detection and related utilities
   - [x] `packages.sh`: Package management utilities for installation scripts
+  - [x] `pi.sh`: Raspberry Pi detection and boot configuration edits
   - [x] `prompt.sh`: Functions for prompting user input in scripts
   - [x] `run.sh`: Helpers for executing commands with dry-run support and dependency checks
   - [x] `stow.sh`: Centralize stow orchestration (backup + stow per package)

@@ -10,6 +10,8 @@
 #   - Configure a lean Zsh experience
 #   - Install a custom system MOTD
 #   - Apply Debian desktop defaults (GNOME + auto-tiling best effort)
+#   - On a Raspberry Pi, install hardware tools and point to the NVMe setup
+#   - Optionally set up Tailscale (--with-tailscale)
 #
 # Not responsible for:
 #   - Stow/symlinking dotfiles (handled in root install.sh)
@@ -37,6 +39,8 @@ source "$LIB_DIR/prompt.sh"
 source "$LIB_DIR/os.sh"
 # shellcheck source=/dev/null
 source "$LIB_DIR/banner.sh"
+# shellcheck source=/dev/null
+source "$LIB_DIR/pi.sh"
 
 init_colors
 
@@ -45,11 +49,17 @@ SKIP_DESKTOP=false
 SKIP_MOTD=false
 SKIP_DEFAULTS=false
 BOOTSTRAP_PACKAGES_ONLY=false
+MOTD_ONLY=false
+WITH_TAILSCALE=false
 
 APT_UPDATED=false
 APT_BASE_PACKAGES_FILE="$SCRIPT_DIR/apt-packages.txt"
 APT_DESKTOP_PACKAGES_FILE="$SCRIPT_DIR/gnome-packages.txt"
 GNOME_DEFAULTS_SCRIPT="$SCRIPT_DIR/.local/share/dotfiles/debian/apply-gnome-defaults.sh"
+APT_PI_PACKAGES_FILE="$SCRIPT_DIR/pi-packages.txt"
+NVME_SCRIPT="$SCRIPT_DIR/.local/share/dotfiles/pi/setup-nvme.sh"
+TAILSCALE_SCRIPT="$SCRIPT_DIR/.local/share/dotfiles/tailscale/setup-tailscale.sh"
+MOTD_ART_DIR="$SCRIPT_DIR/.local/share/dotfiles/motd/art"
 MOTD_SCRIPT_SOURCE="$SCRIPT_DIR/.local/share/dotfiles/motd/dotfiles-debian-motd"
 MOTD_DEFAULTS_EXAMPLE="$SCRIPT_DIR/.local/share/dotfiles/motd/dotfiles-motd.conf.example"
 
@@ -68,6 +78,8 @@ $(print_common_flags_help)
 	${BLUE}--skip-desktop${RESET}    Skip GNOME desktop packages and defaults
 	${BLUE}--skip-motd${RESET}       Skip custom MOTD installation
 	${BLUE}--skip-defaults${RESET}   Skip Debian desktop/system defaults
+	${BLUE}--motd-only${RESET}       Only install or update the custom MOTD
+	${BLUE}--with-tailscale${RESET}  Also install and configure Tailscale (off by default)
 
 ${BOLD}Examples:${RESET}
 	${GREEN}./install.sh${RESET}
@@ -103,6 +115,14 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--skip-defaults)
 			SKIP_DEFAULTS=true
+			shift
+			;;
+		--motd-only)
+			MOTD_ONLY=true
+			shift
+			;;
+		--with-tailscale)
+			WITH_TAILSCALE=true
 			shift
 			;;
 		--)
@@ -202,16 +222,23 @@ install_packages_from_file() {
 	local packages=()
 	local package_name
 
+	apt_update_once
+
+	# Package lists cover several Debian releases, and one unknown name would
+	# make apt refuse the whole list.
 	while IFS= read -r package_name; do
-		packages+=("$package_name")
+		if apt-cache show "$package_name" >/dev/null 2>&1; then
+			packages+=("$package_name")
+		else
+			log_warning "Skipping $package_name: not available in this release"
+		fi
 	done < <(read_packages_file "$packages_file")
 
 	if [[ ${#packages[@]} -eq 0 ]]; then
-		log_warning "No packages found in $packages_file"
+		log_warning "No installable packages found in $packages_file"
 		return 0
 	fi
 
-	apt_update_once
 	log_info "Installing $label..."
 	run_cmd_as_root apt install -y "${packages[@]}"
 	log_success "$label installed"
@@ -311,6 +338,26 @@ install_essentials() {
 	install_packages_from_file "$APT_BASE_PACKAGES_FILE" "Debian base packages"
 }
 
+install_pi_packages() {
+	if [[ "$SKIP_PACKAGES" == true ]] || ! is_raspberry_pi; then
+		return 0
+	fi
+
+	install_packages_from_file "$APT_PI_PACKAGES_FILE" "Raspberry Pi packages"
+}
+
+skip_desktop_on_headless_pi() {
+	if [[ "$SKIP_DESKTOP" == true ]] || ! is_raspberry_pi; then
+		return 0
+	fi
+
+	if [[ "$(systemctl get-default 2>/dev/null)" == "multi-user.target" ]]; then
+		SKIP_DESKTOP=true
+		log_info "This Raspberry Pi boots to the console, so GNOME will be skipped"
+		log_info "To install it anyway, first run: sudo systemctl set-default graphical.target"
+	fi
+}
+
 install_desktop_packages() {
 	if [[ "$SKIP_PACKAGES" == true || "$SKIP_DESKTOP" == true ]]; then
 		log_info "Skipping GNOME desktop package installation"
@@ -356,8 +403,9 @@ install_custom_motd() {
 	fi
 
 	log_info "Installing custom Debian MOTD..."
-	run_cmd_as_root install -d /usr/local/bin /etc/update-motd.d /etc/default
+	run_cmd_as_root install -d /usr/local/bin /usr/local/share/dotfiles/motd /etc/update-motd.d /etc/default
 	run_cmd_as_root install -m 0755 "$MOTD_SCRIPT_SOURCE" /usr/local/bin/dotfiles-debian-motd
+	run_cmd_as_root install -m 0644 "$MOTD_ART_DIR"/*.txt /usr/local/share/dotfiles/motd/
 
 	if [[ ! -f /etc/default/dotfiles-motd ]]; then
 		run_cmd_as_root install -m 0644 "$MOTD_DEFAULTS_EXAMPLE" /etc/default/dotfiles-motd
@@ -370,12 +418,51 @@ install_custom_motd() {
 	wrapper_file="$(mktemp)"
 	cat > "$wrapper_file" <<'EOF'
 #!/usr/bin/env bash
-exec /usr/local/bin/dotfiles-debian-motd
+exec /usr/local/bin/dotfiles-debian-motd --login
 EOF
 	run_cmd_as_root install -m 0755 "$wrapper_file" /etc/update-motd.d/95-dotfiles-motd
 	rm -f "$wrapper_file"
 
+	disable_stock_motd
 	log_success "Custom Debian MOTD installed"
+	log_info "Preview it with: sudo dotfiles-debian-motd"
+}
+
+disable_stock_motd() {
+	# Turn off Debian's own login text so it doesn't surround ours.
+	if [[ -x /etc/update-motd.d/10-uname ]]; then
+		run_cmd_as_root chmod -x /etc/update-motd.d/10-uname
+	fi
+
+	# Only touch /etc/motd while it still holds the stock legal notice.
+	if grep -qs 'The programs included with the Debian GNU/Linux system' /etc/motd; then
+		run_cmd_as_root cp -a /etc/motd /etc/motd.dotfiles-backup
+		run_cmd_as_root truncate -s 0 /etc/motd
+		log_info "Moved the stock login text to /etc/motd.dotfiles-backup"
+	fi
+}
+
+setup_tailscale() {
+	if [[ "$WITH_TAILSCALE" != true ]]; then
+		return 0
+	fi
+
+	local args=()
+	if [[ "$FORCE" == "true" ]]; then args+=("--force"); fi
+	if [[ "$VERBOSE" == "true" ]]; then args+=("--verbose"); fi
+	if [[ "$DRY_RUN" == "true" ]]; then args+=("--dry-run"); fi
+	bash "$TAILSCALE_SCRIPT" "${args[@]+"${args[@]}"}" setup
+}
+
+print_nvme_hint() {
+	# Cloning erases a disk, so the installer only points to it.
+	if ! is_raspberry_pi || [[ ! -b /dev/nvme0n1 ]]; then
+		return 0
+	fi
+
+	if [[ "$(findmnt -nvo SOURCE /)" == /dev/mmcblk* ]]; then
+		log_info "This Pi runs from its SD card but has an NVMe SSD. To move to it, run: bash $NVME_SCRIPT"
+	fi
 }
 
 setup_debian_defaults() {
@@ -426,19 +513,31 @@ main() {
 	fi
 
 	validate_context
+
+	if [[ "$MOTD_ONLY" == true ]]; then
+		SKIP_MOTD=false
+		install_pi_packages
+		install_custom_motd
+		return 0
+	fi
+
+	skip_desktop_on_headless_pi
 	print_banner
 	confirm_or_exit "Proceed with installation?"
 
 	log_info "Starting Debian installation..."
 
 	install_essentials
+	install_pi_packages
 	install_desktop_packages
 	setup_zsh
 	install_custom_motd
 	setup_debian_defaults
+	setup_tailscale
 
 	log_success "Installation complete!"
 	print_post_install
+	print_nvme_hint
 }
 
 main "$@"

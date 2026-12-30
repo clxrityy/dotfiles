@@ -1,0 +1,7 @@
+# os/debian/pi-packages.txt
+#
+# Purpose:
+#   Extra packages for Raspberry Pi hardware.
+
+# NVMe health for the login message
+nvme-cli
