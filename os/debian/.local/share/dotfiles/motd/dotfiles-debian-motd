@@ -480,7 +480,7 @@ previous_login() {
 
 section_security() {
   local logins newest skip=0 when user address failed text
-  if is_root || id -nG | grep -qwE 'adm|systemd-journal'; then
+  if is_root || grep -qwE 'adm|systemd-journal' <<< "$(id -nG)"; then
     logins="$(limit journalctl -u ssh -o short-unix -g '^Accepted ' -n 2 -r --no-pager -q)"
     # sshd logs the current login before this message is shown. Leave it out.
     newest="${logins%%.*}"
