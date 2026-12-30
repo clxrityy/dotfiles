@@ -133,6 +133,9 @@ curl -fsSL https://dotfiles.clxrity.xyz/install.sh | bash
 # Pin an OS and pass installer flags
 curl -fsSL https://dotfiles.clxrity.xyz/macos.sh | bash -s -- --dry-run --verbose
 
+# Raspberry Pi OS (uses the Debian bundle)
+curl -fsSL https://dotfiles.clxrity.xyz/pi.sh | bash
+
 # Download/extract only, run the installer later
 curl -fsSL https://dotfiles.clxrity.xyz/install.sh | bash -s -- --no-install
 

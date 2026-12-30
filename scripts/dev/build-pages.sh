@@ -7,6 +7,7 @@
 # Output (default: ./dist):
 #   install.sh            Bootstrap with OS auto-detection
 #   <os>.sh               Bootstrap with the OS pinned (macos, fedora, rocky, debian)
+#   pi.sh                 Raspberry Pi OS bootstrap (uses the Debian bundle)
 #   <os>.tar.gz           Minimal bundle for that OS (root installer + shared libs + packages)
 #   install.ps1           Windows bootstrap
 #   windows.zip           Windows bundle
@@ -126,6 +127,9 @@ for os in "${UNIX_OSES[@]}"; do
   tar -czf "$OUT_DIR/$os.tar.gz" -C "$WORK/$os" dotfiles
   stamp_bootstrap "$os" "$OUT_DIR/$os.sh"
 done
+
+# Raspberry Pi OS is Debian, and the Debian installer detects a Pi by itself.
+stamp_bootstrap debian "$OUT_DIR/pi.sh"
 
 stage_bundle "$WORK/windows" "windows" "${WINDOWS_PATHS[@]}"
 (cd "$WORK/windows" && zip -qrX "$OUT_DIR/windows.zip" dotfiles)
